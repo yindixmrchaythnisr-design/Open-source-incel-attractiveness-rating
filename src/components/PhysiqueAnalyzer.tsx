@@ -18,7 +18,8 @@ import {
   UserCheck,
   Scale,
   Play,
-  Settings2
+  Settings2,
+  SwitchCamera
 } from "lucide-react";
 import { drawPhysiqueMetricCustom } from "../lib/physiqueDrawing";
 
@@ -353,6 +354,7 @@ export default function PhysiqueAnalyzer() {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [poseError, setPoseError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
 
   // Images & Landmarks
   const [imageSrc, setImageSrc] = useState<string | null>(null);
@@ -422,13 +424,19 @@ export default function PhysiqueAnalyzer() {
   };
 
   // Web camera activation
-  const startCamera = async () => {
+  const startCamera = async (mode?: "user" | "environment") => {
+    const selectedMode = mode && typeof mode === "string" ? mode : facingMode;
     setCameraError(null);
     setCameraActive(true);
+    
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+    }
+
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480, facingMode: "user" },
+          video: { width: 640, height: 480, facingMode: selectedMode },
           audio: false,
         });
         streamRef.current = stream;
@@ -452,7 +460,17 @@ export default function PhysiqueAnalyzer() {
       ) {
         errorMsg = isInIframe
           ? "Camera permission is restricted inside preview sandbox iframes. To use live camera capture, please open the application in a new tab (using the button at the top-right of your screen), or switch to the 'Static Image Upload' tab to scan your posture photograph instantly without permissions."
-          : "Camera permission denied or blocked. Please verify that your browser settings allow camera access for this site, or switch to the 'Static Image Upload' tab to upload your posture photograph directly.";
+          : `Camera permission denied (${e?.name || "Blocked"}). Please check browser settings or use Image Upload.`;
+      } else if (e?.name === "NotFoundError" || e?.name === "DevicesNotFoundError") {
+        errorMsg = "No camera found on this device.";
+      } else if (e?.name === "NotReadableError" || e?.name === "TrackStartError") {
+        errorMsg = "Camera is already in use by another application.";
+      } else if (e?.name === "OverconstrainedError" || e?.name === "ConstraintNotSatisfiedError") {
+        errorMsg = "Requested camera constraints not supported.";
+      } else if (!window.isSecureContext) {
+        errorMsg = "Camera access requires a secure connection (HTTPS).";
+      } else {
+        errorMsg = `Camera error: ${e?.message || e?.name || "Unknown error"}`;
       }
       setCameraError(errorMsg);
       setCameraActive(false);
@@ -485,8 +503,12 @@ export default function PhysiqueAnalyzer() {
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        ctx.scale(-1, 1); // Flip horizontally
-        ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        if (facingMode === "user") {
+          ctx.scale(-1, 1); // Flip horizontally
+          ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        } else {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        }
         const dataUrl = canvas.toDataURL("image/jpeg");
         setImageSrc(dataUrl);
         stopCamera();
@@ -1078,14 +1100,27 @@ export default function PhysiqueAnalyzer() {
                             autoPlay
                             playsInline
                             muted
-                            className="absolute inset-0 w-full h-full object-cover transform -scale-x-100"
+                            className={`absolute inset-0 w-full h-full object-cover transform ${facingMode === "user" ? "-scale-x-100" : ""}`}
                           />
-                          <button
-                            onClick={captureWebcam}
-                            className="absolute bottom-6 px-6 py-2.5 bg-purple-600 text-white font-bold tracking-wider uppercase text-xs rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-all z-20 flex items-center gap-2"
-                          >
-                            <Camera className="w-4 h-4" /> Capture Posture Frame
-                          </button>
+                          <div className="absolute bottom-6 flex gap-2 z-20">
+                            <button
+                              onClick={captureWebcam}
+                              className="px-6 py-2.5 bg-purple-600 text-white font-bold tracking-wider uppercase text-xs rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                            >
+                              <Camera className="w-4 h-4" /> Capture Posture Frame
+                            </button>
+                            <button
+                              onClick={() => {
+                                const newMode = facingMode === "user" ? "environment" : "user";
+                                setFacingMode(newMode);
+                                startCamera(newMode);
+                              }}
+                              className="bg-black/60 backdrop-blur-md rounded-xl p-2.5 hover:bg-white/10 transition-colors text-white border border-white/10 shadow-lg cursor-pointer"
+                              title="Switch Camera"
+                            >
+                              <SwitchCamera className="w-4 h-4" />
+                            </button>
+                          </div>
                         </>
                       ) : (
                         <div className="flex flex-col items-center space-y-2 p-6 text-center">

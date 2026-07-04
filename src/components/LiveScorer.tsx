@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Camera, AlertCircle, RefreshCw } from "lucide-react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import { Camera, AlertCircle, RefreshCw, SwitchCamera } from "lucide-react";
 import { computeFacialMetrics, calculateHarmonyFromMetrics, MetricResults } from "@/lib/facialMetrics";
 
 interface LiveScorerProps {
@@ -13,11 +13,18 @@ const LiveScorer: React.FC<LiveScorerProps> = ({ gender }) => {
   const faceMeshRef = useRef<any>(null);
   const requestRef = useRef<number>(0);
   const processingRef = useRef<boolean>(false);
+  const facingModeRef = useRef<"user" | "environment">("user");
 
   const [score, setScore] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState<boolean>(false);
   const [cameraStarted, setCameraStarted] = useState<boolean>(false);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+
+  // Update ref when state changes
+  useEffect(() => {
+    facingModeRef.current = facingMode;
+  }, [facingMode]);
 
   const getTier = (p: number, gen: string) => {
     if (p < 50) return "Sub5";
@@ -39,14 +46,21 @@ const LiveScorer: React.FC<LiveScorerProps> = ({ gender }) => {
     return "text-violet-400";
   };
 
-  const startCamera = async () => {
+  const startCamera = async (mode?: "user" | "environment") => {
+    const selectedMode = mode && typeof mode === "string" ? mode : facingMode;
     setError(null);
     setIsInitializing(true);
     setCameraStarted(true);
+    
+    // Stop any existing stream
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+    }
+
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480, facingMode: "user" },
+          video: { width: 640, height: 480, facingMode: selectedMode },
           audio: false,
         });
         streamRef.current = stream;
@@ -73,7 +87,17 @@ const LiveScorer: React.FC<LiveScorerProps> = ({ gender }) => {
       ) {
         errorMsg = isInIframe
           ? "Camera permission is restricted inside preview sandbox iframes. Open the app in a new tab (button at top-right) for live capture, or use static upload."
-          : "Camera permission denied or blocked. Please verify your browser settings.";
+          : `Camera permission denied (${e?.name || "Blocked"}). Please check browser settings.`;
+      } else if (e?.name === "NotFoundError" || e?.name === "DevicesNotFoundError") {
+        errorMsg = "No camera found on this device.";
+      } else if (e?.name === "NotReadableError" || e?.name === "TrackStartError") {
+        errorMsg = "Camera is already in use by another application.";
+      } else if (e?.name === "OverconstrainedError" || e?.name === "ConstraintNotSatisfiedError") {
+        errorMsg = "Requested camera constraints not supported.";
+      } else if (!window.isSecureContext) {
+        errorMsg = "Camera access requires a secure connection (HTTPS).";
+      } else {
+        errorMsg = `Camera error: ${e?.message || e?.name || "Unknown error"}`;
       }
       setError(errorMsg);
       setIsInitializing(false);
@@ -121,9 +145,11 @@ const LiveScorer: React.FC<LiveScorerProps> = ({ gender }) => {
                     ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
                     
                     // The video is scaled -1 horizontally, so we must mirror x coordinates for drawing
+                    // unless we are using the environment camera
                     ctx.fillStyle = "rgba(34, 211, 238, 0.6)"; // Cyan dots
                     for (const pt of rawPts) {
-                        const x = (1 - pt.x) * canvasRef.current.width;
+                        const isUserCamera = facingModeRef.current === "user";
+                        const x = (isUserCamera ? (1 - pt.x) : pt.x) * canvasRef.current.width;
                         const y = pt.y * canvasRef.current.height;
                         ctx.beginPath();
                         ctx.arc(x, y, 1.5, 0, 2 * Math.PI);
@@ -225,7 +251,7 @@ const LiveScorer: React.FC<LiveScorerProps> = ({ gender }) => {
             ref={videoRef}
             playsInline
             muted
-            className="absolute inset-0 w-full h-full object-cover scale-x-[-1]"
+            className={`absolute inset-0 w-full h-full object-cover ${facingMode === "user" ? "scale-x-[-1]" : ""}`}
             onPlay={() => {
                 if (canvasRef.current && videoRef.current) {
                     canvasRef.current.width = videoRef.current.videoWidth;
@@ -245,6 +271,19 @@ const LiveScorer: React.FC<LiveScorerProps> = ({ gender }) => {
              </div>
           ) : (
              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-10 w-[90%] max-w-md">
+                <div className="absolute -top-12 right-0">
+                  <button
+                    onClick={() => {
+                      const newMode = facingMode === "user" ? "environment" : "user";
+                      setFacingMode(newMode);
+                      startCamera(newMode);
+                    }}
+                    className="p-2 bg-black/60 backdrop-blur-md rounded-full border border-white/10 hover:bg-white/10 transition-colors text-white shadow-lg"
+                    title="Switch Camera"
+                  >
+                    <SwitchCamera className="w-5 h-5" />
+                  </button>
+                </div>
                 {score !== null ? (
                     <div className="bg-black/80 backdrop-blur-xl border border-white/10 rounded-xl p-4 w-full text-center shadow-2xl flex flex-col gap-1 items-center">
                         <div className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">

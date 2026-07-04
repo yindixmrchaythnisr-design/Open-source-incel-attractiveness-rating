@@ -18,6 +18,7 @@ import {
   Download,
   Share2,
   Play,
+  SwitchCamera,
 } from "lucide-react";
 
 import AppErrorBoundary from "@/components/AppErrorBoundary";
@@ -129,6 +130,7 @@ const AnalyzeWorkbench = () => {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [faceMeshError, setFaceMeshError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
 
   // Landmark arrays
   const [landmarks, setLandmarks] = useState<any[]>([]);
@@ -209,13 +211,19 @@ const AnalyzeWorkbench = () => {
   };
 
   // Web camera activation controller
-  const startCamera = async () => {
+  const startCamera = async (mode?: "user" | "environment") => {
+    const selectedMode = mode && typeof mode === "string" ? mode : facingMode;
     setCameraError(null);
     setCameraActive(true);
+    
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+    }
+
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480, facingMode: "user" },
+          video: { width: 640, height: 480, facingMode: selectedMode },
           audio: false,
         });
         streamRef.current = stream;
@@ -239,7 +247,17 @@ const AnalyzeWorkbench = () => {
       ) {
         errorMsg = isInIframe
           ? "Camera permission is restricted inside preview sandbox iframes. To use live camera capture, please open the application in a new tab (using the button at the top-right of your screen), or switch to the 'File Upload' tab to scan your selfie instantly without permissions."
-          : "Camera permission denied or blocked. Please verify that your browser settings allow camera access for this site, or switch to the 'File Upload' tab to upload your selfie directly.";
+          : `Camera permission denied (${e?.name || "Blocked"}). Please check browser settings or use File Upload.`;
+      } else if (e?.name === "NotFoundError" || e?.name === "DevicesNotFoundError") {
+        errorMsg = "No camera found on this device.";
+      } else if (e?.name === "NotReadableError" || e?.name === "TrackStartError") {
+        errorMsg = "Camera is already in use by another application.";
+      } else if (e?.name === "OverconstrainedError" || e?.name === "ConstraintNotSatisfiedError") {
+        errorMsg = "Requested camera constraints not supported.";
+      } else if (!window.isSecureContext) {
+        errorMsg = "Camera access requires a secure connection (HTTPS).";
+      } else {
+        errorMsg = `Camera error: ${e?.message || e?.name || "Unknown error"}`;
       }
       setCameraError(errorMsg);
       setCameraActive(false);
@@ -272,8 +290,12 @@ const AnalyzeWorkbench = () => {
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        ctx.scale(-1, 1); // Flip horizontally for screen match
-        ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        if (facingMode === "user") {
+          ctx.scale(-1, 1); // Flip horizontally for screen match
+          ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+        } else {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        }
         const dataUrl = canvas.toDataURL("image/jpeg");
         setTempImageSrc(dataUrl);
         stopCamera();
@@ -682,7 +704,7 @@ const AnalyzeWorkbench = () => {
                           autoPlay
                           playsInline
                           muted
-                          className="w-full h-full object-cover scale-x-[-1]"
+                          className={`w-full h-full object-cover ${facingMode === "user" ? "scale-x-[-1]" : ""}`}
                         />
 
                         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
@@ -692,12 +714,23 @@ const AnalyzeWorkbench = () => {
                           </div>
                         </div>
 
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-4 z-10 w-full justify-center px-4">
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-4 z-10 w-full justify-center px-4 pointer-events-none">
                           <button
                             onClick={captureWebcam}
-                            className="bg-violet-600 hover:bg-violet-500 text-white rounded-xl px-5 py-2.5 font-bold text-xs flex items-center gap-1.5 glow-primary select-none cursor-pointer transition-all shadow-md active:scale-95"
+                            className="bg-violet-600 hover:bg-violet-500 text-white rounded-xl px-5 py-2.5 font-bold text-xs flex items-center gap-1.5 glow-primary select-none cursor-pointer transition-all shadow-md active:scale-95 pointer-events-auto"
                           >
                             <Camera className="w-4 h-4" /> Trigger Capture
+                          </button>
+                          <button
+                            onClick={() => {
+                              const newMode = facingMode === "user" ? "environment" : "user";
+                              setFacingMode(newMode);
+                              startCamera(newMode);
+                            }}
+                            className="bg-black/60 backdrop-blur-md rounded-xl p-2.5 hover:bg-white/10 transition-colors text-white border border-white/10 shadow-lg pointer-events-auto cursor-pointer"
+                            title="Switch Camera"
+                          >
+                            <SwitchCamera className="w-4 h-4" />
                           </button>
                         </div>
                       </>
