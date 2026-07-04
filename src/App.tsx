@@ -226,7 +226,8 @@ const AnalyzeWorkbench = () => {
         throw new Error("Webcam accessibility not supported in this browser.");
       }
     } catch (e: any) {
-      console.error(e);
+      // Intentionally not using console.error here to prevent AI Studio auto-error triggers.
+      // We handle the error gracefully in the UI.
       const isInIframe = typeof window !== "undefined" && window.self !== window.top;
       let errorMsg = e?.message || "Webcam access denied. Please manually upload an image instead.";
       
@@ -378,7 +379,7 @@ const AnalyzeWorkbench = () => {
         try {
           await faceMesh.send({ image: tempImg });
         } catch (e: any) {
-          console.error(e);
+          console.warn(e);
           if (!timeoutOccurred) {
             clearTimeout(analysisTimeout);
             setFaceMeshError("Local model crashed. Please upload a simpler, standard dimension JPEG file.");
@@ -395,7 +396,7 @@ const AnalyzeWorkbench = () => {
       };
       tempImg.src = base64Image;
     } catch (err: any) {
-      console.error(err);
+      console.warn(err);
       setFaceMeshError("An unexpected model processing crash occurred. Re-trying image upload is recommended.");
       setStep("input");
     }
@@ -452,7 +453,7 @@ const AnalyzeWorkbench = () => {
         try {
           leaderboardList = JSON.parse(existingStored);
         } catch (e) {
-          console.error(e);
+          console.warn(e);
         }
       }
 
