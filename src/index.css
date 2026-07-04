@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-background: #05050a;
+  --color-foreground: #fafafa;
+  --color-card: rgba(255, 255, 255, 0.03);
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-primary: #6b26d9;
+  --color-accent: #06b6d4;
+  --color-muted-foreground: #94a3b8;
+
+  --animate-pulse-glow: pulse-glow 3s infinite ease-in-out;
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(1) translate(-50%, -50%);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.1) translate(-48%, -48%);
+  }
+}
+
+/* Glassmorphism utility classes */
+.glass {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.text-glow {
+  text-shadow: 0 0 20px rgba(107, 38, 217, 0.4);
+}
+
+.hover\:glow-primary:hover {
+  box-shadow: 0 0 25px rgba(107, 38, 217, 0.2);
+  border-color: rgba(107, 38, 217, 0.35);
+}
+
+.glow-primary-strong {
+  box-shadow: 0 0 35px rgba(107, 38, 217, 0.4);
+  background: #6b26d9;
+  color: #ffffff;
+}
+
+.glow-primary-strong:hover {
+  background: #5b21b6;
+  box-shadow: 0 0 45px rgba(107, 38, 217, 0.65);
+}
+
+.glow-primary {
+  box-shadow: 0 0 20px rgba(107, 38, 217, 0.25);
+  border: 1px solid rgba(107, 38, 217, 0.4);
+}
+
+.glow-primary:hover {
+  box-shadow: 0 0 30px rgba(107, 38, 217, 0.45);
+}
+
+.mesh-bg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  background: radial-gradient(circle at 20% 30%, #1e1b4b 0%, transparent 40%), radial-gradient(circle at 80% 70%, #2e1065 0%, transparent 40%);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+/* Custom metrics colors */
+.text-metric-green {
+  color: #34d399;
+}
+.bg-metric-green {
+  background-color: #34d399;
+}
+.text-metric-yellow {
+  color: #fbbf24;
+}
+.bg-metric-yellow {
+  background-color: #fbbf24;
+}
+.text-metric-red {
+  color: #f87171;
+}
+.bg-metric-red {
+  background-color: #f87171;
+}

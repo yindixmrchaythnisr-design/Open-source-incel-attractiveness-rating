@@ -1,0 +1,10 @@
+{
+  "name": "Personalityrating",
+  "description": "Real-time face harmony analysis using precision metric tracking.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
